@@ -1,7 +1,25 @@
 # Changelog
 
-## Unreleased
+## 1.0.3-beta (2026-12-16)
 
+Custom app icons, Reduce transparency, an Inputs button, one-tap permissions with root, TMDB trending in the Top
+Shelf and a Control Center redone in the tvOS style, with a shorter first-run setup and many fixes, most of them for
+Fire TV.
+
+- Custom app icons: an image in Pictures/Glass/icons named after an app (or its package) replaces that app's tile
+  art, as a banner when wide or as an icon when square. Changes there show on coming back to Home (#32).
+- Settings > Reduce transparency, like the tvOS accessibility option: every panel, the shelf and the profile pill draw
+  a solid base instead of the blurred art, and the drawer a solid ground. Off by default (#10).
+- Control Center: an Inputs button on TVs with HDMI or other inputs (Fire TV Edition TVs, the Fire TV Cube, Android
+  TVs). It lists the inputs by the names given on the TV and opens one in the TV's own player; with a single input it
+  opens that one at once (#11).
+- One-tap permissions on rooted TVs: Set Up asks the root manager and runs the same grants as root, with no ADB
+  debugging needed, and falls back to the TV's ADB if root is refused (#9).
+- Top Shelf: two more sources in Settings > Top Shelf, TMDB trending today and TMDB trending this week, which show
+  TMDB's trending titles whatever service they are on. Every title source now starts in a new order each time
+  GlassOS starts (#29).
+- A small shield shows before the time in the profile pill while a VPN is connected, so you can see it without
+  opening Control Center (#26).
 - Control Center looks like tvOS's: the time and date head the panel, with the tabs beside them as round icons
   (Profile, Controls, and Now Playing and VPN while active) and the shown tab lit. The tab name above the buttons is
   gone, and nine buttons make a three by three grid instead of two full rows and one button on its own.
@@ -12,6 +30,10 @@
 - Now Playing shows the progress with the elapsed and remaining time, and Down from its tab lands on Play/Pause. When
   the track changes while Control Center is open it shows the new title and art (it kept the old ones), and the
   buttons control the session shown even if another app took over.
+- Shorter first-run setup, like the Apple TV's: welcome, name, top row, permissions (and the home screen step on
+  Android TV), then done. The country follows the TV's region and the profile photo is optional, so both moved to
+  Settings, which now shows the country in use instead of "Not set". The last step no longer says a long press adds
+  an app to the top row; it says to hold OK to move it.
 - Fire TV: after Home, the focus sound and a tile's focus animation no longer repeat on their own every few seconds,
   and the first top row app no longer stays enlarged for a moment. Package broadcasts that change nothing shown now
   refresh the tiles in place instead of rebuilding them (and no longer cancel an app being moved), and only a key
@@ -28,33 +50,9 @@
   and focus passes over it, instead of reading On for a watcher that does not run (#2).
 - Setup: the welcome logo is sharp. It was the 96 px launcher icon stretched to 240 px; it now comes from a vector
   source of the same design (docs/logo.svg), rendered at 480 px. The launcher icon itself is unchanged (#1).
-- Shorter first-run setup, like the Apple TV's: welcome, name, top row, permissions (and the home screen step on
-  Android TV), then done. The country follows the TV's region and the profile photo is optional, so both moved to
-  Settings, which now shows the country in use instead of "Not set". The last step no longer says a long press adds
-  an app to the top row; it says to hold OK to move it.
 - TVs with no device admin at all, such as the Nvidia Shield, no longer list Device admin as a permission that cannot
   be granted, and Control Center leaves out Sleep and the sleep timer there instead of failing. The README and
   AGENTS.md note that the Shield turns its stock launcher back on at every restart (#31).
-- GlassOS no longer prepares the Home overlay when the home watcher cannot run, for example when it is the default
-  home app: that prepared home was never shown, and it held a full home's views in memory while other apps ran.
-- A small shield shows before the time in the profile pill while a VPN is connected, so you can see it without
-  opening Control Center (#26).
-- Top Shelf: two more sources in Settings > Top Shelf, TMDB trending today and TMDB trending this week, which show
-  TMDB's trending titles whatever service they are on. Every title source now starts in a new order each time
-  GlassOS starts (#29).
-- README: the install section names the current APK and gives its direct link to type into Downloader; GitHub's
-  `releases/latest` link does not work for pre-releases (#21).
-- README: a Companion apps section, starting with TV Button, which brings back recent apps on Google TV once the
-  stock launcher is off (#28).
-- One-tap permissions on rooted TVs: Set Up asks the root manager and runs the same grants as root, with no ADB
-  debugging needed, and falls back to the TV's ADB if root is refused (#9).
-- Control Center: an Inputs button on TVs with HDMI or other inputs (Fire TV Edition TVs, the Fire TV Cube, Android
-  TVs). It lists the inputs by the names given on the TV and opens one in the TV's own player; with a single input it
-  opens that one at once (#11).
-- Settings > Reduce transparency, like the tvOS accessibility option: every panel, the shelf and the profile pill draw
-  a solid base instead of the blurred art, and the drawer a solid ground. Off by default (#10).
-- Custom app icons: an image in Pictures/Glass/icons named after an app (or its package) replaces that app's tile
-  art, as a banner when wide or as an icon when square. Changes there show on coming back to Home (#32).
 - Sleep timer: a timer set before the TV restarted no longer keeps counting down in Control Center. The restart had
   dropped its alarm, so it would never have put the TV to sleep.
 - One-tap permissions: when the TV's ADB stops answering before any prompt, setup no longer says "No answer from the
@@ -74,8 +72,14 @@
 - Now Playing shows the app that is playing when another app has a paused session listed before it.
 - After Home with Control Center open in the overlay, the overlay's Control Center no longer keeps a once-a-second
   timer and a media callback running for good, which kept the whole removed overlay in memory.
+- GlassOS no longer prepares the Home overlay when the home watcher cannot run, for example when it is the default
+  home app: that prepared home was never shown, and it held a full home's views in memory while other apps ran.
 - Without a profile photo, the profile pill draws its glass avatar from a bitmap made once, instead of building two
   gradients on every frame of the Top Shelf.
+- README: the install section names the current APK and gives its direct link to type into Downloader; GitHub's
+  `releases/latest` link does not work for pre-releases (#21).
+- README: a Companion apps section, starting with TV Button, which brings back recent apps on Google TV once the
+  stock launcher is off (#28).
 
 ## 1.0.2-beta (2026-10-23)
 
