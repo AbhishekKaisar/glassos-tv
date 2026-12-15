@@ -56,11 +56,11 @@ on the Android TV emulator.
 
 ## Install
 
-GlassOS is not in Google Play or the Amazon Appstore. Download `GlassOS-v1.0.2-beta.apk` from the
+GlassOS is not in Google Play or the Amazon Appstore. Download `GlassOS-v1.0.3-beta.apk` from the
 [Releases](https://github.com/AbhishekKaisar/glassos-tv/releases) page, or type its direct link into Downloader:
 
 ```
-https://github.com/AbhishekKaisar/glassos-tv/releases/download/v1.0.2-beta/GlassOS-v1.0.2-beta.apk
+https://github.com/AbhishekKaisar/glassos-tv/releases/download/v1.0.3-beta/GlassOS-v1.0.3-beta.apk
 ```
 
 GlassOS releases are betas, so GitHub's usual `releases/latest` link does not work for them.
@@ -88,7 +88,7 @@ GlassOS releases are betas, so GitHub's usual `releases/latest` link does not wo
 
 ```sh
 adb connect <tv-ip>:5555
-adb install GlassOS-v1.0.2-beta.apk
+adb install GlassOS-v1.0.3-beta.apk
 adb shell am start -n io.github.abhishekkaisar.glassos/.MainActivity
 ```
 

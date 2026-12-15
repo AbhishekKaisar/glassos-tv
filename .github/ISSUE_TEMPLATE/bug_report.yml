@@ -31,7 +31,7 @@ body:
     id: glassos_version
     attributes:
       label: GlassOS version
-      description: For example 1.0.1-beta.
+      description: For example 1.0.3-beta.
     validations:
       required: true
   - type: dropdown
