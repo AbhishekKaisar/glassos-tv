@@ -430,6 +430,7 @@ class ControlCenter(private val home: HomeScreen) : FrameLayout(home.ctx) {
     private var timerButton: CcButton? = null
     private var timerOff: RowView? = null
     private var dndButton: CcButton? = null
+    private var wifiButton: CcButton? = null
     private var playing: PlayingViews? = null
     /** A page is shown; Back runs this to return to the tab it came from. */
     private var subView: (() -> Unit)? = null
@@ -484,6 +485,8 @@ class ControlCenter(private val home: HomeScreen) : FrameLayout(home.ctx) {
         visibility = View.VISIBLE
         firstFocusable()?.requestFocus()
         ui.removeCallbacks(tick); ui.post(tick)
+        // Opened with the last known network and tabs; corrected once a fresh read comes back.
+        Status.refresh(context) { if (isOpen) applyStatus() }
         panel.pivotX = panelW.toFloat()
         panel.pivotY = 0f
         if (instant) {
@@ -510,7 +513,7 @@ class ControlCenter(private val home: HomeScreen) : FrameLayout(home.ctx) {
         val done = {
             visibility = View.GONE
             body.removeAllViews()
-            playing = null; timerButton = null; timerOff = null; dndButton = null
+            playing = null; timerButton = null; timerOff = null; dndButton = null; wifiButton = null
             home.onControlCenterClosed(returnFocus)
             returnFocus = null
             after?.invoke()
@@ -557,8 +560,8 @@ class ControlCenter(private val home: HomeScreen) : FrameLayout(home.ctx) {
         val tabs = ArrayList<Tab>()
         tabs.add(Tab.PROFILE)
         tabs.add(Tab.CONTROLS)
-        if (NowPlaying.current(context) != null) tabs.add(Tab.NOW_PLAYING)
-        if (Net.vpnActive(context)) tabs.add(Tab.VPN)
+        if (Status.hasSession) tabs.add(Tab.NOW_PLAYING)
+        if (Status.vpn) tabs.add(Tab.VPN)
         val sz = dpi(36f)
         for ((i, t) in tabs.withIndex()) {
             val b = CcButton(context, sz, sz, t.glyph, "", labelH = 0)
@@ -572,6 +575,30 @@ class ControlCenter(private val home: HomeScreen) : FrameLayout(home.ctx) {
         // The body is below and to the left of the icons: Left and Right stay on them.
         tabButtons.values.first().let { it.nextFocusLeftId = it.id }
         tabButtons.values.last().let { it.nextFocusRightId = it.id }
+    }
+
+    /**
+     * A fresh [Status] is in: the Wi-Fi button takes the network's name, and the Now Playing and VPN tabs come or go
+     * if that changed since the panel opened. Focus stays on the same tab; a tab shown that is gone goes back to
+     * Controls.
+     */
+    private fun applyStatus() {
+        wifiButton?.label = Status.network
+        if ((Tab.NOW_PLAYING in tabButtons) == Status.hasSession && (Tab.VPN in tabButtons) == Status.vpn) return
+        val focusedTab = tabButtons.entries.firstOrNull { it.value.isFocused }?.key
+        val inBody = focusedTab == null && body.hasFocus()
+        rebuild {
+            buildTabs()
+            if (tab in tabButtons) {
+                tabButtons.forEach { (k, b) -> b.current = k == tab }
+                linkUp()
+            } else {
+                showTab(Tab.CONTROLS)
+                if (inBody) firstFocusable()?.requestFocus()
+            }
+        }
+        if (focusedTab != null) (tabButtons[focusedTab] ?: tabButtons[tab])?.requestFocus()
+        invalidateDeep(panel)
     }
 
     /**
@@ -608,7 +635,7 @@ class ControlCenter(private val home: HomeScreen) : FrameLayout(home.ctx) {
         body.removeAllViews()
         topRow = emptyList()
         entry = null
-        timerButton = null; timerOff = null; dndButton = null; playing = null
+        timerButton = null; timerOff = null; dndButton = null; wifiButton = null; playing = null
         unwatchSession()
     }
 
@@ -729,9 +756,10 @@ class ControlCenter(private val home: HomeScreen) : FrameLayout(home.ctx) {
         // its own sleep menu.
         val canSleep = fireTv || Power.supported(ctx)
         val power = if (!canSleep) null else circle(Glyph.POWER, "Sleep") { close(instant = true) { Power.sleep(ctx) } }
-        val wifi = circle(Glyph.WIFI, Net.networkName(ctx)) {
+        val wifi = circle(Glyph.WIFI, Status.network) {
             if (fireTv) open(FireIntents.wifi(), FireIntents.SETTINGS_PKG) else openStd(android.provider.Settings.ACTION_WIFI_SETTINGS)
         }
+        wifiButton = wifi
         val dnd = circle(Glyph.MOON, "Do Not Disturb") { toggleDnd() }.apply { on = Dnd.isOn(ctx) }
         dndButton = dnd
         val audio = circle(Glyph.SPEAKER, "Audio") {

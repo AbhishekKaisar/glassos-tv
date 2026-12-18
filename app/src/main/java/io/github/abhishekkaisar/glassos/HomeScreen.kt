@@ -524,18 +524,25 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
     private val idleCheck = object : Runnable {
         override fun run() {
             if (released || !resumed) return
-            val idle = SystemClock.uptimeMillis() - maxOf(lastKeyAt, resumedAt)
-            val free = !nowPlaying.isOpen && !screensaver.isOpen && !settings.isOpen && !cc.isOpen && !setup.isOpen &&
-                !appMenu.isOpen && !editMode && movingPkg == null
-            if (free) {
-                val playing = NowPlaying.current(ctx)?.playing == true
+            val since = maxOf(lastKeyAt, resumedAt)
+            val idle = SystemClock.uptimeMillis() - since
+            if (isFree()) {
                 if (prefs.screensaver != Screensaver.OFF) { if (idle >= prefs.screensaverMinutes * 60_000L) openScreensaver(auto = true) }
-                else if (playing && idle >= NOW_PLAYING_IDLE_MS) openNowPlaying(auto = true)
+                else if (idle >= NOW_PLAYING_IDLE_MS) {
+                    // Whether music plays is read off the main thread (see Status); still idle and free once it is in.
+                    Status.refresh(ctx) {
+                        if (Status.playing && !released && resumed && maxOf(lastKeyAt, resumedAt) == since && isFree()) openNowPlaying(auto = true)
+                    }
+                }
             }
             updateKeepOn()
             main.postDelayed(this, IDLE_CHECK_MS)
         }
     }
+
+    /** Nothing open over the home and nothing being edited: the idle check may open the screensaver or Now Playing. */
+    private fun isFree() = !nowPlaying.isOpen && !screensaver.isOpen && !settings.isOpen && !cc.isOpen && !setup.isOpen &&
+        !appMenu.isOpen && !editMode && movingPkg == null
 
     /**
      * While this home is in front and a screensaver is chosen, the screen stays on, so the TV's own screensaver
@@ -562,7 +569,8 @@ class HomeScreen(val ctx: Context, private val host: HomeHost, seed: HomeScreen?
         val fmt = if (android.text.format.DateFormat.is24HourFormat(ctx)) "H:mm" else "h:mm a"
         gear.time = android.text.format.DateFormat.format(fmt, System.currentTimeMillis()).toString().uppercase()
         // With the clock: when Glass comes to the front (after the VPN app, say) and every minute.
-        gear.vpn = Net.vpnActive(ctx)
+        gear.vpn = Status.vpn
+        Status.refresh(ctx) { if (::gear.isInitialized) gear.vpn = Status.vpn }
     }
 
     private fun storageGranted() = Build.VERSION.SDK_INT < 23 ||

@@ -19,7 +19,10 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
+import java.util.concurrent.Executors
 
 /** Device admin with force-lock only: lets Glass put the TV to sleep (`DevicePolicyManager.lockNow`). */
 class AdminReceiver : DeviceAdminReceiver()
@@ -174,6 +177,56 @@ object Net {
         } catch (e: Throwable) { }
         if (anyTransport(ctx, NetworkCapabilities.TRANSPORT_ETHERNET)) return "Ethernet"
         return if (anyTransport(ctx, NetworkCapabilities.TRANSPORT_WIFI)) "Wi-Fi" else "Not connected"
+    }
+}
+
+/**
+ * What the home and Control Center show about the system, read off the main thread. Each read is a call into the
+ * system, and a busy TV can take seconds to answer one (the Wi-Fi name took over 5 s right after boot): on the main
+ * thread that froze the remote until Android reported GlassOS not responding. The UI shows the last answer and
+ * updates when [refresh] brings a new one.
+ */
+object Status {
+    /** The network's name for the Wi-Fi button: see [Net.networkName]. */
+    @Volatile var network = "Wi-Fi"
+        private set
+    @Volatile var vpn = false
+        private set
+    /** A session Now Playing shows (playing, buffering or paused with a title). */
+    @Volatile var hasSession = false
+        private set
+    /** That session is playing or buffering. */
+    @Volatile var playing = false
+        private set
+
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    /** Main thread only, like [refresh]. */
+    private val waiting = ArrayList<() -> Unit>()
+    private var reading = false
+
+    /**
+     * Reads everything again off the main thread; [then] runs on the main thread once it is done. Calls while a read
+     * is under way wait for that one, so a stalled system cannot pile reads up. Main thread only.
+     */
+    fun refresh(ctx: Context, then: (() -> Unit)? = null) {
+        if (then != null) waiting.add(then)
+        if (reading) return
+        reading = true
+        val app = ctx.applicationContext
+        worker.execute {
+            network = Net.networkName(app)
+            vpn = Net.vpnActive(app)
+            val now = NowPlaying.current(app)
+            hasSession = now != null
+            playing = now?.playing == true
+            main.post {
+                reading = false
+                val done = ArrayList(waiting)
+                waiting.clear()
+                done.forEach { it() }
+            }
+        }
     }
 }
 
