@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Control Center no longer freezes the remote on a busy TV. It asked the system for the Wi-Fi name, the VPN state and
+  what is playing while opening, and right after boot the Wi-Fi answer could take over 5 seconds, so Android reported
+  GlassOS not responding. These are now read in the background: the panel opens at once with the last ones and
+  updates when the new ones come in. The home also checks for music only when it could open Now Playing, not every
+  15 seconds.
 - Holding OK on an app or a TV input opens its options (Move, Add to or Remove from top row, Change icon for an
   input, Hide) instead of starting the move straight away. They used to need the Menu button while moving, which many
   remotes (Chromecast with Google TV, Google TV Streamer and others) do not have, so an input's icon could not be
