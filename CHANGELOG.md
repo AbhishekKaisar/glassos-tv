@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The screensaver shows the whole photo, whatever its shape: its frame now takes the photo's own shape (a wide strip
+  for a panorama, a tall one for a phone photo, a square for a square photo), as large as fits left of the clock. It
+  used to crop every photo to one of two frames, a wide one or a 3:4 one.
 - Control Center no longer freezes the remote on a busy TV. It asked the system for the Wi-Fi name, the VPN state and
   what is playing while opening, and right after boot the Wi-Fi answer could take over 5 seconds, so Android reported
   GlassOS not responding. These are now read in the background: the panel opens at once with the last ones and

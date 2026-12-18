@@ -123,9 +123,9 @@ object Screensaver {
 }
 
 /**
- * The full-screen screensaver: the photo in a frosted frame at the left, over a dimmed blur of itself, filling its
- * card and zooming in slowly (a wide card for a landscape photo, a 3:4 one for a portrait photo), with its caption at
- * the bottom left inside it over a soft dark gradient. A column at the right holds the time and date, the weather
+ * The full-screen screensaver: the photo in a frosted frame at the left, over a dimmed blur of itself, whole in a
+ * card of its own shape (a wide strip for a panorama, a tall one for a phone photo) and zooming in slowly, with its
+ * caption at the bottom left inside it over a soft dark gradient. A column at the right holds the time and date, the weather
  * ([Weather]), what plays now (with its progress) and the next three photos. Photos crossfade.
  *
  * Starts by itself after [Prefs.screensaverMinutes] without a key on the home, or from Control Center. Left and
@@ -143,13 +143,26 @@ class ScreensaverView(private val home: HomeScreen) : View(home.ctx) {
         private set
 
     private class Frame(val shot: Shot, val n: Int, val sharp: Bitmap, val blurred: Bitmap, val start: Long) {
-        val portrait = sharp.height > sharp.width * 1.05f
         val sharpM = Matrix()
+        /** Its card on screen, in the photo's shape (see [cardFor]); set on the first draw. */
+        val card = RectF()
+        /** The gradient under the caption, made once for this card. */
+        var shade: Shader? = null
     }
 
-    /** The photo's frame for landscape and portrait photos, on a 1920 x 1080 screen (scaled by [k]). */
-    private val card = RectF(97f, 151f, 1295f, 929f)
-    private val portraitCard = RectF(363f, 91f, 1029f, 989f)
+    /**
+     * Where the photo's card may go, on a 1920 x 1080 screen (scaled by [k]): left of the column. The card takes the
+     * photo's own shape, as large as fits here and centred in it, so the whole photo shows whatever its shape.
+     */
+    private val area = RectF(97f, 91f, 1295f, 989f)
+
+    /** Sets [out] to the card for [b] in screen pixels: the photo fitted whole in [area], less the card's border. */
+    private fun cardFor(b: Bitmap, out: RectF) {
+        val s = minOf((area.width() - 2 * BORDER) / b.width, (area.height() - 2 * BORDER) / b.height)
+        val hw = b.width * s / 2 + BORDER
+        val hh = b.height * s / 2 + BORDER
+        out.set((area.centerX() - hw) * k, (area.centerY() - hh) * k, (area.centerX() + hw) * k, (area.centerY() + hh) * k)
+    }
 
     private val ui = Handler(Looper.getMainLooper())
     private val exec = Executors.newSingleThreadExecutor()
@@ -254,9 +267,6 @@ class ScreensaverView(private val home: HomeScreen) : View(home.ctx) {
     private val clip = Path()
     private val m = Matrix()
     private val shade = Paint()
-    /** The gradients under the caption, made once for each frame's place and size. */
-    private var shadeLandscape: Shader? = null
-    private var shadePortrait: Shader? = null
 
     private fun text(face: android.graphics.Typeface, color: Int) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color; typeface = face
@@ -496,9 +506,15 @@ class ScreensaverView(private val home: HomeScreen) : View(home.ctx) {
      */
     private fun glass(c: Canvas, r: RectF, radius: Float, a: Float, shadowA: Float = 0f) {
         if (shadowA > 0f) {
+            // GlowCache keeps a shadow for each size, and the photo's card takes a new size for almost every photo: the
+            // shadow is made for the size rounded to a 32 px step and stretched the last few pixels to fit.
+            val step = 32f * k
+            val qw = maxOf(step, Math.round(r.width() / step) * step)
+            val qh = maxOf(step, Math.round(r.height() / step) * step)
             c.save()
             c.translate(r.left, r.top)
-            GlowCache.draw(c, r.width(), r.height(), radius, 28f * k, Color.BLACK, shadowA * a, 10f * k, shadow, hollow = true)
+            c.scale(r.width() / qw, r.height() / qh)
+            GlowCache.draw(c, qw, qh, radius, 28f * k, Color.BLACK, shadowA * a, 10f * k, shadow, hollow = true)
             c.restore()
         }
         fill.color = alphaOf(Color.WHITE, 0.16f * a)
@@ -508,13 +524,16 @@ class ScreensaverView(private val home: HomeScreen) : View(home.ctx) {
         c.drawRoundRect(r, radius, radius, stroke)
     }
 
-    /** One photo in its frosted frame, at [a] (0..1) while photos crossfade. It fills the frame and zooms in slowly. */
+    /**
+     * One photo in its frosted frame, at [a] (0..1) while photos crossfade. The frame has the photo's shape, so the
+     * whole photo shows at first; it then zooms in slowly.
+     */
     private fun drawCard(c: Canvas, f: Frame, a: Float, now: Long) {
         if (a <= 0.01f) return
-        val cr = if (f.portrait) portraitCard else card
-        rect.set(cr.left * k, cr.top * k, cr.right * k, cr.bottom * k)
+        if (f.card.isEmpty) cardFor(f.sharp, f.card)
+        rect.set(f.card)
         glass(c, rect, 48f * k, a, 0.5f)
-        val inset = 21f * k
+        val inset = BORDER * k
         inner.set(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
         val r = 30f * k
         val b = f.sharp
@@ -533,10 +552,10 @@ class ScreensaverView(private val home: HomeScreen) : View(home.ctx) {
         bmp.alpha = 255
         if (captions && f.shot.title.isNotEmpty()) {
             // The caption at the bottom left, over a dark gradient so it reads on any photo.
-            val top = inner.bottom - inner.height() * SHADE
-            val made = if (f.portrait) shadePortrait else shadeLandscape
-            shade.shader = made ?: LinearGradient(0f, top, 0f, inner.bottom, 0x00000000, 0x99000000.toInt(), Shader.TileMode.CLAMP)
-                .also { if (f.portrait) shadePortrait = it else shadeLandscape = it }
+            // At least as tall as the caption, which a short panorama's share would not cover.
+            val top = inner.bottom - minOf(inner.height(), maxOf(inner.height() * SHADE, 150f * k))
+            shade.shader = f.shade ?: LinearGradient(0f, top, 0f, inner.bottom, 0x00000000, 0x99000000.toInt(), Shader.TileMode.CLAMP)
+                .also { f.shade = it }
             shade.alpha = (a * 255).toInt()
             c.drawRect(inner.left, top, inner.right, inner.bottom, shade)
             val x = inner.left + 40f * k
@@ -696,6 +715,8 @@ class ScreensaverView(private val home: HomeScreen) : View(home.ctx) {
         private const val ZOOM = 0.05f
         /** Share of the photo's height darkened at the bottom, under the caption. */
         private const val SHADE = 0.32f
+        /** The frosted border around the photo, in 1080p units. */
+        private const val BORDER = 21f
         /** After this long the screen may sleep as the TV's settings say; the photos keep going until then. */
         private const val KEEP_ON_MS = 2 * 3600_000L
         /** The right column's left edge and width, in 1080p units. */
